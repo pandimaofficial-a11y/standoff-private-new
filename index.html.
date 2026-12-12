@@ -4,117 +4,68 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>STANDOFF PRIVATE NEW ERA</title>
+<title>STANDOFF PRIVATE</title>
 <style>
 *{box-sizing:border-box}
 body{
  margin:0;
- background:#101722;
+ min-height:100vh;
+ background:linear-gradient(145deg,#101923,#26394b,#101923);
  color:white;
  font-family:Arial,sans-serif;
  text-align:center;
+ display:flex;
+ flex-direction:column;
+ align-items:center;
 }
-header{
- padding:35px 10px;
- background:linear-gradient(135deg,#172b40,#080d16);
- border-bottom:3px solid #ff9e24;
-}
-h1{color:#ff9e24;font-size:27px}
-h2{margin-top:35px}
-p{color:#aebdca}
-.balance{
- margin:20px;
- padding:20px;
- background:#202d3c;
- border-radius:15px;
- font-size:23px;
-}
-.buttons{
- display:grid;
- grid-template-columns:1fr 1fr;
- gap:12px;
- padding:15px;
+header{padding:55px 10px 25px}
+h1{color:#ff9e24;font-size:32px}
+.subtitle{color:#aab8c5;letter-spacing:3px}
+.card{
+ width:90%;
+ max-width:420px;
+ margin:20px auto;
+ padding:25px 15px;
+ background:#ffffff12;
+ border:1px solid #ffffff25;
+ border-radius:18px;
 }
 button{
+ width:100%;
+ padding:18px;
+ margin:9px 0;
  border:0;
  border-radius:12px;
- padding:17px 8px;
  background:#ff9e24;
- color:#111;
- font-size:16px;
+ color:#151515;
+ font-size:18px;
  font-weight:bold;
 }
 button:active{transform:scale(.97)}
-.panel{
- margin:15px;
- padding:25px 12px;
- background:#202d3c;
- border-radius:16px;
-}
-#message{color:#ffbd64}
+.secondary{background:#344657;color:white}
+footer{margin-top:auto;padding:25px;color:#8493a0}
 </style>
 </head>
 <body>
-
 <header>
 <h1>STANDOFF PRIVATE</h1>
-<p>NEW ERA • OFFLINE EDITION</p>
+<div class="subtitle">NEW ERA</div>
 </header>
 
-<div class="balance">
-🪙 <span id="coins">1250</span> монет
+<div class="card">
+<h2>🎮 Готов к бою?</h2>
+<p>Твоя 3D-арена уже ждёт тебя!</p>
+<button onclick="location.href='game.html'">
+🔫 НАЧАТЬ ИГРУ
+</button>
+<button class="secondary" onclick="alert('Скоро появится!')">
+🎒 ИНВЕНТАРЬ
+</button>
+<button class="secondary" onclick="alert('Скоро появится!')">
+⚙️ НАСТРОЙКИ
+</button>
 </div>
 
-<div class="buttons">
-<button onclick="show('Главная')">🏠 Главная</button>
-<button onclick="show('Инвентарь')">🎒 Инвентарь</button>
-<button onclick="show('Арсенал')">🔫 Арсенал</button>
-<button onclick="show('Магазин')">🛒 Магазин</button>
-</div>
-
-<div class="panel">
-<h2 id="title">Добро пожаловать!</h2>
-<p id="description">Твоя новая боевая арена начинается здесь.</p>
-<h1>🎯</h1>
-<button onclick="startGame()">ИГРАТЬ</button>
-</div>
-
-<div class="panel">
-<h2>🎁 Ежедневный бонус</h2>
-<p>Получи 250 монет!</p>
-<button onclick="bonus()">ЗАБРАТЬ БОНУС</button>
-<p id="message"></p>
-</div>
-
-<script>
-let coins=1250;
-let received=false;
-
-function show(page){
- document.getElementById("title").textContent=page;
- document.getElementById("description").textContent=
- "Раздел "+page+" скоро будет доступен!";
-}
-
-function bonus(){
- if(received){
-  document.getElementById("message").textContent=
-  "Бонус уже получен!";
-  return;
- }
- coins+=250;
- received=true;
- document.getElementById("coins").textContent=coins;
- document.getElementById("message").textContent=
- "Получено 250 монет!";
-}
-
-function startGame(){
- document.getElementById("title").textContent="Боевая арена";
- document.getElementById("description").textContent=
- "Скоро здесь начнётся твой первый бой!";
-}
-</script>
-
+<footer>PRIVATE FPS • OFFLINE PROJECT</footer>
 </body>
 </html>
