@@ -1,0 +1,255 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>STANDOFF PRIVATE 3D</title>
+<style>
+*{box-sizing:border-box;touch-action:none}
+body{margin:0;overflow:hidden;background:#111;color:white;font-family:Arial}
+canvas{display:block}
+#hud{position:fixed;top:12px;left:15px;right:15px;display:flex;justify-content:space-between;pointer-events:none;text-shadow:0 2px 5px black;font-weight:bold}
+#controls{position:fixed;bottom:20px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:end}
+#joy{width:110px;height:110px;border:3px solid #ffffff88;border-radius:50%;background:#ffffff22;position:relative}
+#knob{width:42px;height:42px;background:#ff9d26;border-radius:50%;position:absolute;left:31px;top:31px}
+button{border:0;background:#ff9d26;border-radius:50%;width:78px;height:78px;font-weight:bold;font-size:16px}
+#reload{width:60px;height:60px;background:#ddd}
+#menu{position:fixed;inset:0;background:#101722ed;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center}
+#menu h1{color:#ff9d26}
+#menu button{width:190px;height:55px;border-radius:12px}
+#hint{color:#aaa}
+</style>
+</head>
+<body>
+<div id="hud">
+ <span>❤️ <b id="hp">100</b></span>
+ <span>🎯 <b id="score">0</b></span>
+ <span>🔫 <b id="ammo">30</b></span>
+</div>
+<div id="controls">
+ <div id="joy"><div id="knob"></div></div>
+ <button id="reload">↻</button>
+ <button id="fire">ОГОНЬ</button>
+</div>
+<div id="menu">
+ <h1>STANDOFF PRIVATE</h1>
+ <h2>3D ARENA</h2>
+ <p>Тренировочная миссия</p>
+ <button id="play">ИГРАТЬ</button>
+ <p id="hint">Первая версия 3D</p>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x91a9b4);
+scene.fog=new THREE.Fog(0x91a9b4,15,65);
+
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,100);
+camera.position.set(0,1.7,5);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x465344,2));
+const sun=new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(5,10,5);
+sun.castShadow=true;
+scene.add(sun);
+
+const floor=new THREE.Mesh(
+ new THREE.PlaneGeometry(100,100),
+ new THREE.MeshStandardMaterial({color:0x52634d})
+);
+floor.rotation.x=-Math.PI/2;
+floor.receiveShadow=true;
+scene.add(floor);
+
+function block(x,y,z,w,h,d,color){
+ const mesh=new THREE.Mesh(
+  new THREE.BoxGeometry(w,h,d),
+  new THREE.MeshStandardMaterial({color})
+ );
+ mesh.position.set(x,y,z);
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ scene.add(mesh);
+ return mesh;
+}
+
+// Стены арены
+block(0,2,-18,38,4,1,0x777d83);
+block(-19,2,0,1,4,38,0x68747c);
+block(19,2,0,1,4,38,0x68747c);
+block(0,2,19,38,4,1,0x777d83);
+
+// Укрытия
+block(-6,1,-7,4,2,2,0x596e5e);
+block(6,1,-10,4,2,2,0x68777c);
+block(0,1,-14,3,2,2,0x88765c);
+block(-10,1,4,3,2,3,0x596e5e);
+block(9,1,5,4,2,2,0x88765c);
+
+// Простое оружие в руках
+const gun=new THREE.Group();
+const gunBody=new THREE.Mesh(
+ new THREE.BoxGeometry(.18,.18,.65),
+ new THREE.MeshStandardMaterial({color:0x252a30,metalness:.7,roughness:.35})
+);
+gunBody.position.z=-.3;
+gun.add(gunBody);
+const barrel=new THREE.Mesh(
+ new THREE.CylinderGeometry(.045,.045,.45,12),
+ new THREE.MeshStandardMaterial({color:0x111111,metalness:.8})
+);
+barrel.rotation.x=Math.PI/2;
+barrel.position.z=-.75;
+gun.add(barrel);
+gun.position.set(.35,-.3,-.65);
+camera.add(gun);
+scene.add(camera);
+
+// Боты
+const bots=[];
+function spawnBot(x,z){
+ const group=new THREE.Group();
+ const body=new THREE.Mesh(
+  new THREE.CapsuleGeometry(.35,.75,4,8),
+  new THREE.MeshStandardMaterial({color:0xb53b31})
+ );
+ body.position.y=.8;
+ group.add(body);
+ const head=new THREE.Mesh(
+  new THREE.SphereGeometry(.22,12,12),
+  new THREE.MeshStandardMaterial({color:0xd7a47e})
+ );
+ head.position.y=1.45;
+ group.add(head);
+ group.position.set(x,0,z);
+ scene.add(group);
+ bots.push({group,hp:2});
+}
+spawnBot(-5,-8);
+spawnBot(5,-12);
+spawnBot(9,-4);
+spawnBot(-9,-13);
+
+let score=0,ammo=30,hp=100,running=false;
+let yaw=0,pitch=0;
+let forward=0,side=0;
+let reloading=false;
+
+function hud(){
+ document.getElementById('score').textContent=score;
+ document.getElementById('ammo').textContent=ammo;
+ document.getElementById('hp').textContent=hp;
+}
+function shoot(){
+ if(!running||ammo<=0||reloading)return;
+ ammo--;
+ const ray=new THREE.Raycaster();
+ ray.setFromCamera(new THREE.Vector2(0,0),camera);
+ const targets=[];
+ bots.forEach(b=>targets.push(...b.group.children));
+ const hits=ray.intersectObjects(targets);
+ if(hits.length){
+  const bot=bots.find(b=>b.group===hits[0].object.parent);
+  if(bot){
+   bot.hp--;
+   if(bot.hp<=0){
+    scene.remove(bot.group);
+    bots.splice(bots.indexOf(bot),1);
+    score+=100;
+    spawnBot((Math.random()-.5)*24,-5-Math.random()*12);
+   }
+  }
+ }
+ gun.position.z=-.55;
+ setTimeout(()=>gun.position.z=-.65,80);
+ hud();
+}
+function reload(){
+ if(reloading||ammo===30)return;
+ reloading=true;
+ setTimeout(()=>{ammo=30;reloading=false;hud()},1300);
+}
+document.getElementById('fire').addEventListener('pointerdown',shoot);
+document.getElementById('reload').addEventListener('pointerdown',reload);
+
+const joy=document.getElementById('joy');
+const knob=document.getElementById('knob');
+let active=false;
+joy.addEventListener('pointerdown',e=>{
+ active=true;joy.setPointerCapture(e.pointerId);moveJoy(e);
+});
+joy.addEventListener('pointermove',e=>{if(active)moveJoy(e)});
+function moveJoy(e){
+ const r=joy.getBoundingClientRect();
+ let x=e.clientX-r.left-r.width/2;
+ let y=e.clientY-r.top-r.height/2;
+ const len=Math.hypot(x,y),max=35;
+ if(len>max){x=x/len*max;y=y/len*max}
+ side=x/max;forward=-y/max;
+ knob.style.left=31+x+'px';
+ knob.style.top=31+y+'px';
+}
+function stopJoy(){
+ active=false;side=0;forward=0;
+ knob.style.left='31px';knob.style.top='31px';
+}
+joy.addEventListener('pointerup',stopJoy);
+joy.addEventListener('pointercancel',stopJoy);
+
+// Поворот камеры пальцем по правой стороне
+let looking=false,lastX=0,lastY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{
+ if(e.clientX>innerWidth*.35){
+  looking=true;lastX=e.clientX;lastY=e.clientY;
+ }
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(!looking)return;
+ yaw-=(e.clientX-lastX)*.004;
+ pitch-=(e.clientY-lastY)*.004;
+ pitch=Math.max(-1.3,Math.min(1.3,pitch));
+ lastX=e.clientX;lastY=e.clientY;
+});
+renderer.domElement.addEventListener('pointerup',()=>looking=false);
+renderer.domElement.addEventListener('pointercancel',()=>looking=false);
+
+document.getElementById('play').onclick=()=>{
+ running=true;
+ document.getElementById('menu').style.display='none';
+};
+
+function animate(){
+ requestAnimationFrame(animate);
+ if(running){
+  camera.rotation.order='YXZ';
+  camera.rotation.y=yaw;
+  camera.rotation.x=pitch;
+  const speed=.09;
+  camera.position.x+=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed;
+  camera.position.z+=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*speed;
+  camera.position.x=THREE.MathUtils.clamp(camera.position.x,-17,17);
+  camera.position.z=THREE.MathUtils.clamp(camera.position.z,-17,17);
+  gun.position.y=-.3+Math.sin(Date.now()*.006)*.008;
+ }
+ renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+hud();
+</script>
+</body>
+</html>
