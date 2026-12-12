@@ -3,17 +3,17 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>STANDOFF PRIVATE 3D</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;background:#111;color:white;font-family:Arial;touch-action:none}
 canvas{display:block}
-#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;font-weight:bold;text-shadow:1px 2px 3px black}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;font-weight:bold;text-shadow:1px 2px 3px black;z-index:2}
 #health{color:#5cff72}
 #ammo{color:#ffc14b}
 #crosshair{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:28px;pointer-events:none}
-#controls{position:fixed;inset:0;pointer-events:none}
+#controls{position:fixed;inset:0;pointer-events:none;z-index:3}
 #stick{position:absolute;left:25px;bottom:35px;width:125px;height:125px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff66;pointer-events:auto}
 #knob{position:absolute;left:35px;top:35px;width:55px;height:55px;border-radius:50%;background:#ffffff88}
 .action{position:absolute;right:25px;border:0;border-radius:50%;background:#ff9e24;color:#111;font-weight:bold;pointer-events:auto}
@@ -23,9 +23,22 @@ canvas{display:block}
 #message h1{color:#ff9e24}
 #message button{padding:16px 30px;border:0;border-radius:10px;background:#ff9e24;font-size:18px;font-weight:bold}
 .hidden{display:none!important}
+#rotateNotice{display:none;position:fixed;inset:0;z-index:20;background:#101923;color:white;align-items:center;justify-content:center;flex-direction:column;text-align:center;font-size:22px}
+#rotateNotice .phone{font-size:65px;animation:turn 1.5s infinite ease-in-out}
+@keyframes turn{0%,100%{transform:rotate(0)}50%{transform:rotate(90deg)}}
+@media(orientation:portrait){
+ #rotateNotice{display:flex}
+ #hud,#controls,#crosshair{display:none}
+}
 </style>
 </head>
 <body>
+
+<div id="rotateNotice">
+ <div class="phone">📱</div>
+ <h2>ПОВЕРНИ ТЕЛЕФОН</h2>
+ <p>Для игры нужен горизонтальный экран</p>
+</div>
 
 <div id="hud">
  <div>
@@ -84,14 +97,12 @@ floor.receiveShadow=true;
 scene.add(floor);
 
 const wallMat=new THREE.MeshStandardMaterial({color:0x687985});
-const obstacles=[];
 function block(x,z,w,h,d){
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),wallMat);
  mesh.position.set(x,h/2,z);
  mesh.castShadow=true;
  mesh.receiveShadow=true;
  scene.add(mesh);
- obstacles.push({x,z,w,d});
 }
 block(0,-15,32,4,1);
 block(0,15,32,4,1);
@@ -125,7 +136,6 @@ let hp=100,kills=0,ammo=30,reserve=90;
 let playing=false,reloading=false,lastShot=0;
 const clock=new THREE.Clock();
 const raycaster=new THREE.Raycaster();
-const center=new THREE.Vector2(0,0);
 
 function createBot(x,z){
  const group=new THREE.Group();
@@ -138,22 +148,16 @@ function createBot(x,z){
  const head=new THREE.Mesh(new THREE.SphereGeometry(.25,12,12),dark);
  head.position.y=1.55;
  group.add(head);
- const marker=new THREE.Mesh(
-  new THREE.BoxGeometry(.65,.08,.08),
-  new THREE.MeshBasicMaterial({color:0xff3333})
- );
- marker.position.y=2;
- group.add(marker);
  group.position.set(x,0,z);
  scene.add(group);
  bots.push({group,hp:100,attack:0});
 }
+
 function spawnBots(){
  bots.forEach(b=>scene.remove(b.group));
  bots=[];
  [[-10,-10],[10,-10],[-10,10],[10,10]].forEach(p=>createBot(p[0],p[1]));
 }
-spawnBots();
 
 function updateHud(){
  document.getElementById('health').textContent='❤ '+hp+' HP';
@@ -175,7 +179,8 @@ function reload(){
  document.getElementById('reload').textContent='...';
  setTimeout(()=>{
   const amount=Math.min(30-ammo,reserve);
-  ammo+=amount;reserve-=amount;
+  ammo+=amount;
+  reserve-=amount;
   reloading=false;
   document.getElementById('reload').textContent='RELOAD';
   updateHud();
@@ -189,10 +194,12 @@ function shoot(){
  lastShot=now;
  ammo--;
  updateHud();
- raycaster.setFromCamera(center,camera);
+
+ raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
  const targets=[];
  bots.forEach(b=>b.group.traverse(o=>{if(o.isMesh)targets.push(o)}));
  const hits=raycaster.intersectObjects(targets);
+
  if(hits.length){
   const bot=bots.find(b=>b.group===hits[0].object.parent);
   if(bot){
@@ -203,9 +210,7 @@ function shoot(){
     kills++;
     updateHud();
     if(bots.length===0){
-     setTimeout(()=>{
-      if(playing)spawnBots();
-     },800);
+     setTimeout(()=>{if(playing)spawnBots()},800);
     }
    }
   }
@@ -238,7 +243,8 @@ function moveStick(e){
  const max=42;
  const len=Math.hypot(x,y);
  if(len>max){x=x/len*max;y=y/len*max}
- moveX=x/max;moveY=y/max;
+ moveX=x/max;
+ moveY=y/max;
  knob.style.transform=`translate(${x}px,${y}px)`;
 }
 function resetStick(){
@@ -251,16 +257,19 @@ stick.addEventListener('pointercancel',resetStick);
 renderer.domElement.addEventListener('pointerdown',e=>{
  if(e.clientX<innerWidth*.4)return;
  lookTouch=e.pointerId;
- lastX=e.clientX;lastY=e.clientY;
+ lastX=e.clientX;
+ lastY=e.clientY;
 });
 renderer.domElement.addEventListener('pointermove',e=>{
  if(lookTouch!==e.pointerId||!playing)return;
- const dx=e.clientX-lastX,dy=e.clientY-lastY;
+ const dx=e.clientX-lastX;
+ const dy=e.clientY-lastY;
  camera.rotation.order='YXZ';
  camera.rotation.y-=dx*.004;
  camera.rotation.x-=dy*.004;
  camera.rotation.x=Math.max(-1.3,Math.min(1.3,camera.rotation.x));
- lastX=e.clientX;lastY=e.clientY;
+ lastX=e.clientX;
+ lastY=e.clientY;
 });
 function stopLook(e){
  if(lookTouch===e.pointerId)lookTouch=null;
@@ -269,17 +278,23 @@ renderer.domElement.addEventListener('pointerup',stopLook);
 renderer.domElement.addEventListener('pointercancel',stopLook);
 
 document.getElementById('fire').addEventListener('pointerdown',e=>{
- e.preventDefault();shoot();
+ e.preventDefault();
+ shoot();
 });
 document.getElementById('reload').addEventListener('pointerdown',e=>{
- e.preventDefault();reload();
+ e.preventDefault();
+ reload();
 });
 
 document.getElementById('start').onclick=()=>{
- hp=100;kills=0;ammo=30;reserve=90;
+ hp=100;
+ kills=0;
+ ammo=30;
+ reserve=90;
  camera.position.set(0,1.7,8);
  camera.rotation.set(0,0,0);
- spawnBots();updateHud();
+ spawnBots();
+ updateHud();
  playing=true;
  document.getElementById('message').classList.add('hidden');
 };
@@ -308,7 +323,8 @@ function animate(){
  if(playing){
   const forward=new THREE.Vector3();
   camera.getWorldDirection(forward);
-  forward.y=0;forward.normalize();
+  forward.y=0;
+  forward.normalize();
   const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();
   const speed=5*dt;
   camera.position.addScaledVector(forward,-moveY*speed);
